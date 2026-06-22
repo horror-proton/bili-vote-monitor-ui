@@ -1,0 +1,140 @@
+import { useEffect, useRef, useState } from "react";
+import * as echarts from "echarts";
+import { type EChartsOption } from "echarts";
+
+import { getVotes } from "./api";
+import { CallbackDataParams } from "echarts/types/dist/shared";
+
+
+const VotePlot: React.FC<{
+    title?: string;
+    subtitle?: string;
+}> = ({ title, subtitle }) => {
+    const chartRef = useRef<HTMLDivElement | null>(null);
+
+    const [data, setData] = useState<{ time: number[], series: { [key: string]: number[] } }>({
+        time: [],
+        series: {},
+    });
+
+    useEffect(() => {
+        getVotes().then((res) => {
+            setData(res);
+        });
+    }, []);
+
+
+    useEffect(() => {
+        if (!chartRef.current) {
+            return;
+        }
+
+
+        const chart = echarts.init(chartRef.current, null, { renderer: "svg" });
+        const labels = data.time;
+        const series = Object.entries(data.series).map(([name, values]) => ({
+            name,
+            type: "line",
+            data: values.map(v => v < 0 ? null : v),
+            symbol: "none",
+        }));
+        series.sort((a, b) => (b.data.at(-1) ?? 0) - (a.data.at(-1) ?? 0));
+
+        const legend_data = series.map(s => s.name);
+        const selected = Object.fromEntries(legend_data.map((name, index) => [name, index < 15]));
+
+        chart.setOption({
+            animation: false,
+            backgroundColor: "transparent",
+            title: {
+                text: title,
+                subtext: subtitle,
+                left: "center",
+            },
+            tooltip: {
+                trigger: 'axis',
+                formatter: function(params: CallbackDataParams) {
+                    const items = Array.isArray(params) ? params : [params];
+                    const sorted = [...items].sort((a, b) => b.value - a.value); // desc
+
+                    return [
+                        echarts.time.format(Number(items[0].axisValueLabel) * 1000, '{HH}:{mm}:{ss}', false),
+                        ...sorted.map(item => `${item.marker}${item.seriesName}: ${item.value}`)
+                    ].join('<br/>');
+                }
+            },
+            grid: {
+                left: 24,
+                right: 200,
+                top: 88,
+                bottom: 88,
+            },
+            xAxis: [{
+                type: "category",
+                boundaryGap: false,
+                data: labels, // .map((ts) => new Date(ts * 1000)),
+                axisLabel: {
+                    formatter: (value) => echarts.time.format(Number(value) * 1000, '{HH}:{mm}:{ss}', false)
+                },
+                axisLine: {
+                    lineStyle: {
+                        color: "#94a3b8",
+                    },
+                },
+            }],
+            yAxis: {
+                type: "value",
+                name: "Votes",
+                min: 'dataMin',
+                scale: true,
+                axisLine: {
+                    show: true,
+                    lineStyle: {
+                        color: "#94a3b8",
+                    },
+                },
+                splitLine: {
+                    lineStyle: {
+                        color: "#e2e8f0",
+                    },
+                },
+            },
+            series: series,
+            dataZoom: [
+                {
+                    start: 50,
+                    end: 100,
+                },
+                {
+                    type: 'inside',
+                    yAxisIndex: 0,
+                    start: 0,
+                    end: 100,
+                }
+            ],
+            legend: {
+                type: "scroll",
+                orient: 'vertical',
+                data: legend_data,
+                selected: selected,
+                right: 10,
+                top: 60,
+                bottom: 20,
+            },
+        } as EChartsOption);
+
+        const handleResize = () => chart.resize();
+        window.addEventListener("resize", handleResize);
+
+        return () => {
+            window.removeEventListener("resize", handleResize);
+            chart.dispose();
+        };
+    }, [data]);
+
+
+    return (<div ref={chartRef} style={{ width: "100%", height: 820 }} />);
+
+}
+
+export default VotePlot
