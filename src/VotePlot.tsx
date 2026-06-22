@@ -7,9 +7,10 @@ import { CallbackDataParams } from "echarts/types/dist/shared";
 
 
 const VotePlot: React.FC<{
+    group_id: string;
     title?: string;
     subtitle?: string;
-}> = ({ title, subtitle }) => {
+}> = ({ group_id, title, subtitle }) => {
     const chartRef = useRef<HTMLDivElement | null>(null);
 
     const [data, setData] = useState<{ time: number[], series: { [key: string]: number[] } }>({
@@ -18,7 +19,7 @@ const VotePlot: React.FC<{
     });
 
     useEffect(() => {
-        getVotes().then((res) => {
+        getVotes(group_id).then((res) => {
             setData(res);
         });
     }, []);
@@ -41,7 +42,7 @@ const VotePlot: React.FC<{
         series.sort((a, b) => (b.data.at(-1) ?? 0) - (a.data.at(-1) ?? 0));
 
         const legend_data = series.map(s => s.name);
-        const selected = Object.fromEntries(legend_data.map((name, index) => [name, index < 15]));
+        // const selected = Object.fromEntries(legend_data.map((name, index) => [name, index < 15]));
 
         chart.setOption({
             animation: false,
@@ -59,13 +60,13 @@ const VotePlot: React.FC<{
 
                     return [
                         echarts.time.format(Number(items[0].axisValueLabel) * 1000, '{HH}:{mm}:{ss}', false),
-                        ...sorted.map(item => `${item.marker}${item.seriesName}: ${item.value}`)
+                        ...sorted.map((item, i) => `${(i + 1)}: ${item.marker}${item.seriesName}: ${item.value}`)
                     ].join('<br/>');
                 }
             },
             grid: {
                 left: 24,
-                right: 200,
+                right: 150,
                 top: 88,
                 bottom: 88,
             },
@@ -108,15 +109,17 @@ const VotePlot: React.FC<{
                 {
                     type: 'inside',
                     yAxisIndex: 0,
-                    start: 0,
+                    filterMode: 'none',
+                    start: 80,
                     end: 100,
                 }
             ],
             legend: {
                 type: "scroll",
                 orient: 'vertical',
+                selector: true,
                 data: legend_data,
-                selected: selected,
+                // selected: selected,
                 right: 10,
                 top: 60,
                 bottom: 20,
@@ -133,7 +136,9 @@ const VotePlot: React.FC<{
     }, [data]);
 
 
-    return (<div ref={chartRef} style={{ width: "100%", height: 820 }} />);
+    return (<div ref={chartRef} style={{
+        width: "100%", height: 820
+    }} />);
 
 }
 
