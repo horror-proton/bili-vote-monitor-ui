@@ -6,15 +6,23 @@ const plotOptions = [
     { group_id: "24ERA1wloghvtc600", title: "师傅组" },
 ];
 
-const timeRangeOptions = [1, 3, 6, 12, 24, 48];
+const timeRangeOptions = [
+    { seconds: 20 * 60, label: "Last 20m" },
+    { seconds: 1 * 60 * 60, label: "Last 1h" },
+    { seconds: 3 * 60 * 60, label: "Last 3h" },
+    { seconds: 6 * 60 * 60, label: "Last 6h" },
+    { seconds: 12 * 60 * 60, label: "Last 12h" },
+    { seconds: 24 * 60 * 60, label: "Last 24h" },
+    { seconds: 48 * 60 * 60, label: "Last 48h" },
+];
 
 function App() {
     const [selectedGroupId, setSelectedGroupId] = useState(plotOptions[0].group_id);
-    const [selectedHours, setSelectedHours] = useState(1);
+    const [selectedSeconds, setSelectedSeconds] = useState(20 * 60);
     const [refreshCount, setRefreshCount] = useState(0);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const selectedPlot = plotOptions.find((plot) => plot.group_id === selectedGroupId) ?? plotOptions[0];
-    const startTime = Math.floor(Date.now() / 1000) - selectedHours * 60 * 60;
+    const startTime = Math.floor(Date.now() / 1000) - selectedSeconds;
 
     return (
         <main
@@ -101,14 +109,14 @@ function App() {
                         marginBottom: 10,
                     }}
                 >
-                    {timeRangeOptions.map((hours) => {
-                        const isSelected = selectedHours === hours;
+                    {timeRangeOptions.map((item) => {
+                        const isSelected = selectedSeconds === item.seconds;
 
                         return (
                             <button
-                                key={hours}
+                                key={item.seconds}
                                 type="button"
-                                onClick={() => setSelectedHours(hours)}
+                                onClick={() => setSelectedSeconds(item.seconds)}
                                 style={{
                                     border: `1px solid ${isSelected ? "#0891b2" : "#cbd5e1"}`,
                                     borderRadius: 0,
@@ -123,7 +131,7 @@ function App() {
                                         : "0 8px 18px rgba(15, 23, 42, 0.08)",
                                 }}
                             >
-                                Last {hours}h
+                                {item.label}
                             </button>
                         );
                     })}
