@@ -10,7 +10,9 @@ const timeRangeOptions = [1, 3, 6, 12, 24, 48];
 
 function App() {
     const [selectedGroupId, setSelectedGroupId] = useState(plotOptions[0].group_id);
-    const [selectedHours, setSelectedHours] = useState(3);
+    const [selectedHours, setSelectedHours] = useState(1);
+    const [refreshCount, setRefreshCount] = useState(0);
+    const [isRefreshing, setIsRefreshing] = useState(false);
     const selectedPlot = plotOptions.find((plot) => plot.group_id === selectedGroupId) ?? plotOptions[0];
     const startTime = Math.floor(Date.now() / 1000) - selectedHours * 60 * 60;
 
@@ -36,7 +38,15 @@ function App() {
                     backdropFilter: "blur(12px)",
                 }}
             >
-                <div style={{ marginBottom: 16 }}>
+                <div
+                    style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 16,
+                        marginBottom: 16,
+                    }}
+                >
                     <h1
                         style={{
                             margin: "8px 0 0",
@@ -117,12 +127,33 @@ function App() {
                             </button>
                         );
                     })}
+                    <button
+                        type="button"
+                        disabled={isRefreshing}
+                        onClick={() => setRefreshCount((count) => count + 1)}
+                        style={{
+                            flex: "0 0 auto",
+                            border: "1px solid #0891b2",
+                            borderRadius: 0,
+                            padding: "9px 14px",
+                            color: "#ffffff",
+                            backgroundColor: "#0e7490",
+                            fontSize: 14,
+                            fontWeight: 700,
+                            cursor: isRefreshing ? "not-allowed" : "pointer",
+                            opacity: isRefreshing ? 0.55 : 1,
+                            boxShadow: "0 8px 18px rgba(15, 23, 42, 0.08)",
+                        }}
+                    >
+                        Refresh
+                    </button>
                 </div>
                 <VotePlot
-                    key={`${selectedPlot.group_id}-${startTime}`}
                     group_id={selectedPlot.group_id}
                     title={selectedPlot.title}
                     startTime={startTime}
+                    refreshNonce={refreshCount}
+                    onPendingChange={setIsRefreshing}
                 />
             </section>
         </main>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import * as echarts from "echarts";
 import { type EChartsOption } from "echarts";
 
@@ -11,43 +11,19 @@ const VotePlot: React.FC<{
     title?: string;
     subtitle?: string;
     startTime?: number;
-}> = ({ group_id, title, subtitle, startTime }) => {
+    refreshNonce?: number;
+    onPendingChange?: (isPending: boolean) => void;
+}> = ({ group_id, title, subtitle, startTime, refreshNonce, onPendingChange }) => {
     const chartRef = useRef<HTMLDivElement | null>(null);
-
-    const [data, setData] = useState<{ time: number[], series: { [key: string]: number[] } }>({
-        time: [],
-        series: {},
-    });
-
-    useEffect(() => {
-        getVotes({ group_id: group_id, from: startTime }).then((res) => {
-            setData(res);
-        });
-    }, []);
-
+    const chartInstanceRef = useRef<ReturnType<typeof echarts.init> | null>(null);
 
     useEffect(() => {
         if (!chartRef.current) {
             return;
         }
 
-
         const chart = echarts.init(chartRef.current, null, { renderer: "svg" });
-        const labels = data.time.map((ts) => ts * 1000);
-
-        const series = Object.entries(data.series).map(([name, values]) => {
-            values = values.map((v, i) => v === 0 && i > 0 ? values[i - 1] : v);
-            return {
-                name,
-                type: "line",
-                data: labels.map((ts, i) => [ts, values[i]]),
-                symbol: "none",
-            }
-        });
-        series.sort((a, b) => (b.data.at(-1) ?? [0, 0])[1] - (a.data.at(-1) ?? [0, 0])[1]);
-
-        const legend_data = series.map(s => s.name);
-        // const selected = Object.fromEntries(legend_data.map((name, index) => [name, index < 15]));
+        chartInstanceRef.current = chart;
 
         chart.setOption({
             animation: false,
@@ -78,7 +54,6 @@ const VotePlot: React.FC<{
             xAxis: [{
                 type: "time",
                 boundaryGap: false,
-                data: labels, // .map((ts) => new Date(ts * 1000)),
                 /*
                 axisLabel: {
                     formatter: (value) => echarts.time.format(Number(value) * 1000, '{HH}:{mm}:{ss}', false)
@@ -107,7 +82,7 @@ const VotePlot: React.FC<{
                     },
                 },
             },
-            series: series,
+            series: [],
             dataZoom: [
                 {
                     start: 10,
@@ -125,7 +100,6 @@ const VotePlot: React.FC<{
                 type: "scroll",
                 orient: 'vertical',
                 selector: true,
-                data: legend_data,
                 // selected: selected,
                 right: 10,
                 top: 60,
@@ -139,8 +113,76 @@ const VotePlot: React.FC<{
         return () => {
             window.removeEventListener("resize", handleResize);
             chart.dispose();
+            chartInstanceRef.current = null;
         };
-    }, [data]);
+    }, []);
+
+
+    useEffect(() => {
+        let isCurrent = true;
+
+        onPendingChange?.(true);
+
+        getVotes({ group_id: group_id, from: startTime }).then((data) => {
+            const chart = chartInstanceRef.current;
+            if (!isCurrent || !chart) {
+                return;
+            }
+
+            const labels = data.time.map((ts) => ts * 1000);
+
+            const series = Object.entries(data.series).map(([name, values]) => {
+                values = values.map((v, i) => v === 0 && i > 0 ? values[i - 1] : v);
+                return {
+                    name,
+                    type: "line",
+                    data: labels.map((ts, i) => [ts, values[i]]),
+                    symbol: "none",
+                }
+            });
+            series.sort((a, b) => (b.data.at(-1) ?? [0, 0])[1] - (a.data.at(-1) ?? [0, 0])[1]);
+
+            const legend_data = series.map(s => s.name);
+
+            chart.setOption({
+                title: {
+                    text: title,
+                    subtext: subtitle,
+                    left: "center",
+                },
+                xAxis: [{
+                    data: labels,
+                }],
+                series: series,
+                legend: {
+                    type: "scroll",
+                    orient: 'vertical',
+                    selector: true,
+                    data: legend_data,
+                    // selected: selected,
+                    right: 10,
+                    top: 60,
+                    bottom: 20,
+                },
+            } as EChartsOption, {
+                replaceMerge: ["series", "legend"],
+            });
+        })
+            .catch((error) => {
+                if (isCurrent) {
+                    console.error("Failed to fetch vote data", error);
+                }
+            })
+            .finally(() => {
+                if (isCurrent) {
+                    onPendingChange?.(false);
+                }
+            });
+
+        return () => {
+            isCurrent = false;
+        };
+    }, [group_id, startTime, title, subtitle, refreshNonce, onPendingChange]);
 
 
     return (<div ref={chartRef} style={{
