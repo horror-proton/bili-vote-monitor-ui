@@ -10,7 +10,8 @@ const VotePlot: React.FC<{
     group_id: string;
     title?: string;
     subtitle?: string;
-}> = ({ group_id, title, subtitle }) => {
+    startTime?: number;
+}> = ({ group_id, title, subtitle, startTime }) => {
     const chartRef = useRef<HTMLDivElement | null>(null);
 
     const [data, setData] = useState<{ time: number[], series: { [key: string]: number[] } }>({
@@ -19,7 +20,7 @@ const VotePlot: React.FC<{
     });
 
     useEffect(() => {
-        getVotes(group_id).then((res) => {
+        getVotes({ group_id: group_id, from: startTime }).then((res) => {
             setData(res);
         });
     }, []);
@@ -86,7 +87,7 @@ const VotePlot: React.FC<{
             yAxis: {
                 type: "value",
                 name: "Votes",
-                min: 'dataMin',
+                // min: 'dataMin',
                 scale: true,
                 axisLine: {
                     show: true,
@@ -103,7 +104,7 @@ const VotePlot: React.FC<{
             series: series,
             dataZoom: [
                 {
-                    start: 50,
+                    start: 10,
                     end: 100,
                 },
                 {

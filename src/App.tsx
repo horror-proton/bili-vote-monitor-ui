@@ -6,9 +6,13 @@ const plotOptions = [
     { group_id: "24ERA1wloghvtc600", title: "师傅组" },
 ];
 
+const timeRangeOptions = [1, 3, 6, 12, 24, 48, 36];
+
 function App() {
     const [selectedGroupId, setSelectedGroupId] = useState(plotOptions[0].group_id);
+    const [selectedHours, setSelectedHours] = useState(3);
     const selectedPlot = plotOptions.find((plot) => plot.group_id === selectedGroupId) ?? plotOptions[0];
+    const startTime = Math.floor(Date.now() / 1000) - selectedHours * 60 * 60;
 
     return (
         <main
@@ -78,10 +82,47 @@ function App() {
                         ))}
                     </select>
                 </label>
+                <div
+                    style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        gap: 0,
+                        marginBottom: 10,
+                    }}
+                >
+                    {timeRangeOptions.map((hours) => {
+                        const isSelected = selectedHours === hours;
+
+                        return (
+                            <button
+                                key={hours}
+                                type="button"
+                                onClick={() => setSelectedHours(hours)}
+                                style={{
+                                    border: `1px solid ${isSelected ? "#0891b2" : "#cbd5e1"}`,
+                                    borderRadius: 0,
+                                    padding: "8px 14px",
+                                    backgroundColor: isSelected ? "#0891b2" : "#ffffff",
+                                    color: isSelected ? "#ffffff" : "#334155",
+                                    fontSize: 14,
+                                    fontWeight: 700,
+                                    cursor: "pointer",
+                                    boxShadow: isSelected
+                                        ? "0 10px 18px rgba(8, 145, 178, 0.22)"
+                                        : "0 8px 18px rgba(15, 23, 42, 0.08)",
+                                }}
+                            >
+                                Last {hours}h
+                            </button>
+                        );
+                    })}
+                </div>
                 <VotePlot
-                    key={selectedPlot.group_id}
+                    key={`${selectedPlot.group_id}-${startTime}`}
                     group_id={selectedPlot.group_id}
                     title={selectedPlot.title}
+                    startTime={startTime}
                 />
             </section>
         </main>
