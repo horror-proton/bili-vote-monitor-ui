@@ -6,7 +6,7 @@ const plotOptions = [
     { group_id: "24ERA1wloghvtc600", title: "师傅组" },
 ];
 
-const timeRangeOptions = [1, 3, 6, 12, 24, 48, 36];
+const timeRangeOptions = [1, 3, 6, 12, 24, 48];
 
 function App() {
     const [selectedGroupId, setSelectedGroupId] = useState(plotOptions[0].group_id);

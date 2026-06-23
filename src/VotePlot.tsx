@@ -33,14 +33,18 @@ const VotePlot: React.FC<{
 
 
         const chart = echarts.init(chartRef.current, null, { renderer: "svg" });
-        const labels = data.time;
-        const series = Object.entries(data.series).map(([name, values]) => ({
-            name,
-            type: "line",
-            data: values.map(v => v < 0 ? null : v),
-            symbol: "none",
-        }));
-        series.sort((a, b) => (b.data.at(-1) ?? 0) - (a.data.at(-1) ?? 0));
+        const labels = data.time.map((ts) => ts * 1000);
+
+        const series = Object.entries(data.series).map(([name, values]) => {
+            values = values.map((v, i) => v === 0 && i > 0 ? values[i - 1] : v);
+            return {
+                name,
+                type: "line",
+                data: labels.map((ts, i) => [ts, values[i]]),
+                symbol: "none",
+            }
+        });
+        series.sort((a, b) => (b.data.at(-1) ?? [0, 0])[1] - (a.data.at(-1) ?? [0, 0])[1]);
 
         const legend_data = series.map(s => s.name);
         // const selected = Object.fromEntries(legend_data.map((name, index) => [name, index < 15]));
@@ -57,11 +61,11 @@ const VotePlot: React.FC<{
                 trigger: 'axis',
                 formatter: function(params: CallbackDataParams) {
                     const items = Array.isArray(params) ? params : [params];
-                    const sorted = [...items].sort((a, b) => b.value - a.value); // desc
+                    const sorted = [...items].sort((a, b) => b.value[1] - a.value[1]); // desc
 
                     return [
-                        echarts.time.format(Number(items[0].axisValueLabel) * 1000, '{HH}:{mm}:{ss}', false),
-                        ...sorted.map((item, i) => `${(i + 1)}: ${item.marker}${item.seriesName}: ${item.value}`)
+                        items[0].axisValueLabel,
+                        ...sorted.map((item, i) => `${(i + 1)}: ${item.marker}${item.seriesName}: ${item.value[1]}`)
                     ].join('<br/>');
                 }
             },
@@ -72,12 +76,14 @@ const VotePlot: React.FC<{
                 bottom: 88,
             },
             xAxis: [{
-                type: "category",
+                type: "time",
                 boundaryGap: false,
                 data: labels, // .map((ts) => new Date(ts * 1000)),
+                /*
                 axisLabel: {
                     formatter: (value) => echarts.time.format(Number(value) * 1000, '{HH}:{mm}:{ss}', false)
                 },
+                */
                 axisLine: {
                     lineStyle: {
                         color: "#94a3b8",
