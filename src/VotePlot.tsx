@@ -1,21 +1,35 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as echarts from "echarts";
 import { type EChartsOption } from "echarts";
 
 import { getVotes } from "./api";
 import { CallbackDataParams } from "echarts/types/dist/shared";
 
+const timeRangeOptions = [
+    { seconds: 20 * 60, label: "Last 20m" },
+    { seconds: 1 * 60 * 60, label: "Last 1h" },
+    { seconds: 3 * 60 * 60, label: "Last 3h" },
+    { seconds: 6 * 60 * 60, label: "Last 6h" },
+    { seconds: 12 * 60 * 60, label: "Last 12h" },
+    { seconds: 24 * 60 * 60, label: "Last 24h" },
+    { seconds: 48 * 60 * 60, label: "Last 48h" },
+];
 
 const VotePlot: React.FC<{
     group_id: string;
     title?: string;
     subtitle?: string;
-    startTime?: number;
-    refreshNonce?: number;
-    onPendingChange?: (isPending: boolean) => void;
-}> = ({ group_id, title, subtitle, startTime, refreshNonce, onPendingChange }) => {
+}> = ({ group_id, title, subtitle }) => {
     const chartRef = useRef<HTMLDivElement | null>(null);
     const chartInstanceRef = useRef<ReturnType<typeof echarts.init> | null>(null);
+    const [selectedSeconds, setSelectedSeconds] = useState(20 * 60);
+    const [refreshCount, setRefreshCount] = useState(0);
+    const [isRefreshing, setIsRefreshing] = useState(false);
+    const endTime = Math.min(Math.floor(Date.now() / 1000), 1782230399 + 121);
+    const startTime = useMemo(
+        () => Math.min(Math.floor(Date.now() / 1000), 1782230399 + 121) - selectedSeconds,
+        [group_id, selectedSeconds, refreshCount],
+    );
 
     useEffect(() => {
         if (!chartRef.current) {
@@ -121,9 +135,9 @@ const VotePlot: React.FC<{
     useEffect(() => {
         let isCurrent = true;
 
-        onPendingChange?.(true);
+        setIsRefreshing(true);
 
-        getVotes({ group_id: group_id, from: startTime }).then((data) => {
+        getVotes({ group_id: group_id, from: startTime, to: endTime }).then((data) => {
             const chart = chartInstanceRef.current;
             if (!isCurrent || !chart) {
                 return;
@@ -175,19 +189,79 @@ const VotePlot: React.FC<{
             })
             .finally(() => {
                 if (isCurrent) {
-                    onPendingChange?.(false);
+                    setIsRefreshing(false);
                 }
             });
 
         return () => {
             isCurrent = false;
         };
-    }, [group_id, startTime, title, subtitle, refreshNonce, onPendingChange]);
+    }, [group_id, startTime, title, subtitle]);
 
 
-    return (<div ref={chartRef} style={{
-        width: "100%", height: 820
-    }} />);
+    return (
+        <>
+            <div
+                style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: 0,
+                    marginBottom: 10,
+                }}
+            >
+                {timeRangeOptions.map((item) => {
+                    const isSelected = selectedSeconds === item.seconds;
+
+                    return (
+                        <button
+                            key={item.seconds}
+                            type="button"
+                            onClick={() => setSelectedSeconds(item.seconds)}
+                            style={{
+                                border: `1px solid ${isSelected ? "#0891b2" : "#cbd5e1"}`,
+                                borderRadius: 0,
+                                padding: "8px 14px",
+                                backgroundColor: isSelected ? "#0891b2" : "#ffffff",
+                                color: isSelected ? "#ffffff" : "#334155",
+                                fontSize: 14,
+                                fontWeight: 700,
+                                cursor: "pointer",
+                                boxShadow: isSelected
+                                    ? "0 10px 18px rgba(8, 145, 178, 0.22)"
+                                    : "0 8px 18px rgba(15, 23, 42, 0.08)",
+                            }}
+                        >
+                            {item.label}
+                        </button>
+                    );
+                })}
+                <button
+                    type="button"
+                    disabled={isRefreshing}
+                    onClick={() => setRefreshCount((count) => count + 1)}
+                    style={{
+                        flex: "0 0 auto",
+                        border: "1px solid #0891b2",
+                        borderRadius: 0,
+                        padding: "9px 14px",
+                        color: "#ffffff",
+                        backgroundColor: "#0e7490",
+                        fontSize: 14,
+                        fontWeight: 700,
+                        cursor: isRefreshing ? "not-allowed" : "pointer",
+                        opacity: isRefreshing ? 0.55 : 1,
+                        boxShadow: "0 8px 18px rgba(15, 23, 42, 0.08)",
+                    }}
+                >
+                    Refresh
+                </button>
+            </div>
+            <div ref={chartRef} style={{
+                width: "100%", height: 820
+            }} />
+        </>
+    );
 
 }
 
